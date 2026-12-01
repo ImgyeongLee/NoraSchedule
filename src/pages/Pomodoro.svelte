@@ -7,6 +7,7 @@
   import { data, load } from '../lib/state.svelte';
   import { t, type Key } from '../lib/i18n.svelte';
   import FocusHistory from '../components/FocusHistory.svelte';
+  import { numeric } from '../lib/numberInput';
 
   let sessions = $state<PomodoroSession[]>([]);
   let openTodos = $state<string[]>([]);
@@ -32,8 +33,17 @@
     { key: 'longEvery', label: 'pomo.longAfter', unit: 'pomo.sessions', max: 12 },
   ];
 
-  function nudge(key: (typeof settings)[number]['key'], delta: number, max: number) {
+  type SettingKey = (typeof settings)[number]['key'];
+  function nudge(key: SettingKey, delta: number, max: number) {
     pomodoro[key] = Math.min(max, Math.max(1, pomodoro[key] + delta));
+    pomodoro.saveSettings();
+  }
+
+  /** Typed straight into the field. An empty field (mid-typing) changes nothing until left. */
+  function type(key: SettingKey, value: string, max: number) {
+    const n = Number(value);
+    if (!(n >= 1)) return;
+    pomodoro[key] = Math.min(max, Math.round(n));
     pomodoro.saveSettings();
   }
 
@@ -119,7 +129,24 @@
               <span>{t(s.label)}</span>
               <div class="stepper">
                 <button onclick={() => nudge(s.key, -1, s.max)} aria-label={t('pomo.decrease')}>−</button>
-                <span class="tabular">{pomodoro[s.key]} <span class="faint small">{t(s.unit)}</span></span>
+                <label class="num">
+                  <input
+                    class="tabular"
+                    type="text"
+                    use:numeric={{ max: s.max }}
+                    value={pomodoro[s.key]}
+                    oninput={(e) => type(s.key, e.currentTarget.value, s.max)}
+                    onfocus={(e) => {
+                      // After the click that focused it, so the click doesn't undo the selection.
+                      const input = e.currentTarget;
+                      setTimeout(() => input.select());
+                    }}
+                    onblur={(e) => (e.currentTarget.value = String(pomodoro[s.key]))}
+                    onkeydown={(e) => e.key === 'Enter' && !e.isComposing && e.currentTarget.blur()}
+                    aria-label={t(s.label)}
+                  />
+                  <span class="faint small">{t(s.unit)}</span>
+                </label>
                 <button onclick={() => nudge(s.key, 1, s.max)} aria-label={t('pomo.increase')}>+</button>
               </div>
             </div>
@@ -321,10 +348,34 @@
     cursor: pointer;
     box-shadow: var(--shadow-sm);
   }
-  .stepper > span {
+  .num {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
     min-width: 92px;
-    text-align: center;
     font-weight: 650;
+    cursor: text;
+  }
+  .num input {
+    width: 44px;
+    height: 28px;
+    padding: 0 4px;
+    border: 1.5px solid transparent;
+    border-radius: 8px;
+    background: var(--surface);
+    color: inherit;
+    font: inherit;
+    text-align: center;
+  }
+  .num input:hover {
+    border-color: var(--border);
+    background: var(--surface);
+  }
+  .num input:focus {
+    outline: none;
+    border-color: var(--primary);
+    background: var(--surface);
   }
   .sessions {
     display: flex;

@@ -10,7 +10,7 @@ use crate::backup::{self, Manifest};
 use crate::bookmarks::{Bookmark, BookmarkFolder};
 use crate::commissions::{Commission, CommissionClient};
 use crate::diary::DiaryEntry;
-use crate::expenses::Expense;
+use crate::expenses::{Expense, ExpensePreset};
 use crate::routines::Routine;
 use crate::health::{self, Meal, Workout};
 use crate::wellness::{self, Condition, MedLog, Medication, SleepLog};
@@ -514,6 +514,36 @@ pub fn save_expense(state: State<AppState>, expense: Expense) -> CmdResult<i64> 
 #[tauri::command]
 pub fn delete_expense(state: State<AppState>, id: i64) -> CmdResult<Option<Expense>> {
     with_db(&state, |db| db.delete_expense(id))
+}
+
+#[tauri::command]
+pub fn expense_presets(state: State<AppState>) -> CmdResult<Vec<ExpensePreset>> {
+    with_db(&state, |db| db.expense_presets())
+}
+
+#[tauri::command]
+pub fn save_expense_preset(state: State<AppState>, preset: ExpensePreset) -> CmdResult<i64> {
+    let name = preset.name.trim();
+    if name.is_empty() {
+        return Err("name required".into());
+    }
+    if !preset.amount.is_finite() || preset.amount <= 0.0 {
+        return Err("invalid_amount".into());
+    }
+    if !Expense::KINDS.contains(&preset.kind.as_str()) {
+        return Err("invalid preset".into());
+    }
+    with_db(&state, |db| db.save_expense_preset(&ExpensePreset { name: name.into(), ..preset }))
+}
+
+#[tauri::command]
+pub fn delete_expense_preset(state: State<AppState>, id: i64) -> CmdResult<Option<ExpensePreset>> {
+    with_db(&state, |db| db.delete_expense_preset(id))
+}
+
+#[tauri::command]
+pub fn reorder_expense_presets(state: State<AppState>, ids: Vec<i64>) -> CmdResult<()> {
+    with_db(&state, |db| db.reorder_expense_presets(&ids))
 }
 
 // ---- commissions ----------------------------------------------------------------

@@ -155,6 +155,19 @@ export interface Expense {
   kind: ExpenseKind;
 }
 
+/** A fixed spending or income item (rent, a salary), saved once and added with one click. */
+export interface ExpensePreset {
+  id: number;
+  kind: ExpenseKind;
+  /** Becomes the entry's note. */
+  name: string;
+  amount: number;
+  category: string;
+  /** Day of the month it is usually due or paid (1–31), or null for whenever. */
+  day: number | null;
+  position: number;
+}
+
 export type DiaryMood = '' | 'great' | 'good' | 'love' | 'okay' | 'tired' | 'sad' | 'angry';
 export type DiaryLayout = 'classic' | 'photo' | 'simple';
 export type DiaryPaper = 'lined' | 'grid' | 'dots' | 'plain';
@@ -488,6 +501,10 @@ export const api = {
   expensesBetween: (from: DateStr, to: DateStr) => invoke<Expense[]>('expenses_between', { from, to }),
   saveExpense: (expense: Expense) => invoke<number>('save_expense', { expense }),
   deleteExpense: (id: number) => invoke<Expense | null>('delete_expense', { id }),
+  expensePresets: () => invoke<ExpensePreset[]>('expense_presets'),
+  saveExpensePreset: (preset: ExpensePreset) => invoke<number>('save_expense_preset', { preset }),
+  deleteExpensePreset: (id: number) => invoke<ExpensePreset | null>('delete_expense_preset', { id }),
+  reorderExpensePresets: (ids: number[]) => invoke<void>('reorder_expense_presets', { ids }),
 
   diaryBetween: (from: DateStr, to: DateStr) => invoke<DiaryEntry[]>('diary_between', { from, to }),
   /** A blank page (nothing written or chosen) is removed instead of saved. */

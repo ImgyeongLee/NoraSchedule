@@ -146,6 +146,17 @@ CREATE TABLE IF NOT EXISTS expenses (
 );
 CREATE INDEX IF NOT EXISTS idx_expenses_date ON expenses(date);
 
+CREATE TABLE IF NOT EXISTS expense_presets (
+    id         INTEGER PRIMARY KEY,
+    kind       TEXT    NOT NULL DEFAULT 'expense',
+    name       TEXT    NOT NULL,
+    amount     REAL    NOT NULL,
+    category   TEXT    NOT NULL,
+    day        INTEGER,
+    position   INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS tags (
     id       INTEGER PRIMARY KEY,
     name     TEXT    NOT NULL,

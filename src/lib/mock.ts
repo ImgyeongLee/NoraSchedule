@@ -2,7 +2,7 @@
 // Loaded from main.ts only when `import.meta.env.DEV` and Tauri is absent.
 // Supports `?page=todos&theme=dark` to open a specific page.
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
-import type { Condition, Medication, MedLog, SleepLog, Routine, Activity, Bookmark, BookmarkFolder, CalEvent, DDay, Commission, CommissionClient, DiaryEntry, Expense, Meal, Memo, MemoGroup, Workout, PomodoroSession, Tag, Todo, TodoGroup, TrpgEntry, Book } from './api';
+import type { ExpensePreset, Condition, Medication, MedLog, SleepLog, Routine, Activity, Bookmark, BookmarkFolder, CalEvent, DDay, Commission, CommissionClient, DiaryEntry, Expense, Meal, Memo, MemoGroup, Workout, PomodoroSession, Tag, Todo, TodoGroup, TrpgEntry, Book } from './api';
 import { addDays, addMinutes, addMonths, dayStartTs, diffDays, eventSpan, parseYmd, timeOf, today, toDateTime } from './dates';
 import { routineDue } from './routines';
 
@@ -175,6 +175,12 @@ export function installMock() {
   ];
   const meals: Meal[] = [];
   const workouts: Workout[] = [];
+  const presets: ExpensePreset[] = [
+    { id: 9200, kind: 'expense', name: '월세', amount: 550000, category: 'housing', day: 25, position: 0 },
+    { id: 9201, kind: 'expense', name: '통신비', amount: 49000, category: 'bills', day: 15, position: 1 },
+    { id: 9202, kind: 'expense', name: '아메리카노', amount: 4500, category: 'cafe', day: null, position: 2 },
+    { id: 9203, kind: 'income', name: '월급', amount: 2800000, category: 'salary', day: 10, position: 0 },
+  ];
   const medications: Medication[] = [
     { id: 9100, name: '비타민 D', dose: '1정', times: ['08:00'], as_needed: false, color: 0xf5b83d, note: '식후', start: null, end: null, active: true, created_at: now },
     { id: 9101, name: '유산균', dose: '1포', times: ['08:00', '21:00'], as_needed: false, color: 0x34c38f, note: '', start: null, end: null, active: true, created_at: now },
@@ -430,6 +436,14 @@ export function installMock() {
         workouts.push({ ...a.workout, id: nextId }); return nextId++;
       }
       case 'delete_workout': { const i = workouts.findIndex((w) => w.id === a.id); return i < 0 ? null : workouts.splice(i, 1)[0]; }
+      case 'expense_presets': return [...presets].sort((x, y) => x.kind.localeCompare(y.kind) || x.position - y.position || x.id - y.id);
+      case 'save_expense_preset': {
+        const pr = a.preset as ExpensePreset;
+        if (pr.id) { Object.assign(presets.find((x) => x.id === pr.id)!, pr); return pr.id; }
+        presets.push({ ...pr, id: nextId, position: presets.filter((x) => x.kind === pr.kind).length }); return nextId++;
+      }
+      case 'delete_expense_preset': { const i = presets.findIndex((x) => x.id === a.id); return i < 0 ? null : presets.splice(i, 1)[0]; }
+      case 'reorder_expense_presets': { (a.ids as number[]).forEach((id, i) => { const x = presets.find((p) => p.id === id); if (x) x.position = i; }); return null; }
       case 'medications': return [...medications].sort((x, y) => Number(y.active) - Number(x.active) || x.id - y.id);
       case 'save_medication': {
         const m = { ...a.medication, times: [...new Set<string>(a.medication.times)].sort() } as Medication;
@@ -479,7 +493,7 @@ export function installMock() {
         books.push({ ...a.book, id: nextId, created_at: a.book.created_at || Math.floor(Date.now() / 1000) }); return nextId++;
       }
       case 'delete_book': { const i = books.findIndex((b) => b.id === a.id); return i < 0 ? null : books.splice(i, 1)[0]; }
-      case 'plugin:app|version': return '0.7.2';
+      case 'plugin:app|version': return '0.8.0';
       case 'latest_release': return { version: '0.8.0', url: 'https://github.com/ImgyeongLee/NoraSchedule/releases/tag/v0.8.0' };
       case 'plugin:dialog|save': return '/Users/you/Documents/Nora-backup.nora';
       case 'plugin:dialog|open': return '/Users/you/Documents/Nora-backup.nora';

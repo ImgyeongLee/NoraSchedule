@@ -7,6 +7,7 @@
   import Modal from '../components/Modal.svelte';
   import DateField from '../components/DateField.svelte';
   import StatCard from '../components/StatCard.svelte';
+  import FixedItems from '../components/FixedItems.svelte';
   import BarChart from '../components/BarChart.svelte';
   import ConfirmButton from '../components/ConfirmButton.svelte';
   import { api, type Commission, type Expense, type ExpenseKind } from '../lib/api';
@@ -248,6 +249,7 @@
   </div>
 
   <div class="layout">
+    <div class="left">
     <div class="card quick" class:income={kind === 'income'}>
       <div class="quick-head">
         <h3>{kind === 'income' ? t('ex.quickAddIncome') : t('ex.quickAdd')}</h3>
@@ -285,6 +287,8 @@
         <p class="faint small link-hint"><Brush size={13} /> {t('ex.commissionHint')}</p>
       {/if}
       <button class="btn primary add-btn" onclick={add}><Plus size={17} /> {kind === 'income' ? t('ex.addIncome') : t('ex.add')}</button>
+    </div>
+    <FixedItems {kind} {month} entries={expenses} {date} draft={{ amount, category, note }} />
     </div>
 
     <div class="charts">
@@ -497,6 +501,12 @@
     gap: 16px;
     margin-bottom: 16px;
     align-items: start;
+  }
+  .left {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
   }
   .quick {
     display: flex;
