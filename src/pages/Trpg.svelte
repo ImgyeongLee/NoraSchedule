@@ -6,6 +6,7 @@
     Search, Sparkles, Swords, Trash, X,
   } from '@lucide/svelte';
   import Modal from '../components/Modal.svelte';
+  import Suggest from '../components/Suggest.svelte';
   import ConfirmButton from '../components/ConfirmButton.svelte';
   import Select from '../components/Select.svelte';
   import DateField from '../components/DateField.svelte';
@@ -449,15 +450,13 @@
       </div>
       <div class="field">
         <label for="trpg-system">{t('trpg.system')}</label>
-        <input id="trpg-system" class="input" list="trpg-systems" placeholder={t('trpg.systemPlaceholder')} bind:value={editing.system} />
-        <datalist id="trpg-systems">{#each systems as s (s)}<option value={s}></option>{/each}</datalist>
+        <Suggest id="trpg-system" placeholder={t('trpg.systemPlaceholder')} bind:value={editing.system} options={systems} />
       </div>
     </div>
     {#if !isBook(editing.kind)}
       <div class="field">
         <label for="trpg-folder">{t('trpg.folder')}</label>
-        <input id="trpg-folder" class="input" list="trpg-folders" placeholder={t('trpg.folderPlaceholder')} bind:value={editing.folder} />
-        <datalist id="trpg-folders">{#each folders as name (name)}<option value={name}></option>{/each}</datalist>
+        <Suggest id="trpg-folder" placeholder={t('trpg.folderPlaceholder')} bind:value={editing.folder} options={folders} />
       </div>
     {/if}
     {#if editing.kind === 'played'}

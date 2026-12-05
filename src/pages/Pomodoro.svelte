@@ -7,6 +7,7 @@
   import { data, load } from '../lib/state.svelte';
   import { t, type Key } from '../lib/i18n.svelte';
   import FocusHistory from '../components/FocusHistory.svelte';
+  import Suggest from '../components/Suggest.svelte';
   import { numeric } from '../lib/numberInput';
 
   let sessions = $state<PomodoroSession[]>([]);
@@ -100,10 +101,7 @@
         <button class="icon-round" onclick={() => pomodoro.advance(false)} title={t('pomo.skip')}><SkipForward size={20} /></button>
       </div>
 
-      <input class="input focus-input" list="todo-titles" placeholder={t('pomo.focusPlaceholder')} bind:value={pomodoro.label} />
-      <datalist id="todo-titles">
-        {#each openTodos as t, i (i)}<option value={t}></option>{/each}
-      </datalist>
+      <Suggest class="focus-input" label={t('pomo.focusPlaceholder')} placeholder={t('pomo.focusPlaceholder')} bind:value={pomodoro.label} options={openTodos} />
       <p class="faint small">
         {t('pomo.hintKey', { key: 'Space' })} · {t('pomo.hintSession', { n: (pomodoro.completed % pomodoro.longEvery) + 1, total: pomodoro.longEvery })}
       </p>
@@ -276,7 +274,7 @@
     background: var(--surface-2);
     color: var(--text);
   }
-  .focus-input {
+  :global(.input.focus-input) {
     max-width: 380px;
     text-align: center;
     height: 44px;

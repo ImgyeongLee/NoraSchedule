@@ -28,6 +28,10 @@
   onMount(() => {
     place();
     requestAnimationFrame(place);
+    // Content that changes size (a filtered list) may need to flip or shift.
+    const watch = new ResizeObserver(() => place());
+    if (panel) watch.observe(panel);
+    return () => watch.disconnect();
   });
 
   function onWindowDown(e: MouseEvent) {

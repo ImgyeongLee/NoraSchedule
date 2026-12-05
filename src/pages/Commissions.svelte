@@ -8,6 +8,7 @@
     Minus, Pencil, Plus, ReceiptText, Search, SquareKanban, Trash, Users, Wallet, X,
   } from '@lucide/svelte';
   import Modal from '../components/Modal.svelte';
+  import Suggest from '../components/Suggest.svelte';
   import ConfirmButton from '../components/ConfirmButton.svelte';
   import DateField from '../components/DateField.svelte';
   import ImagePicker from '../components/ImagePicker.svelte';
@@ -515,13 +516,11 @@
     <div class="two">
       <div class="field">
         <label for="cm-client">{t('cm.client')}</label>
-        <input id="cm-client" class="input" list="cm-clients" placeholder={t('cm.clientPlaceholder')} bind:value={clientText} />
-        <datalist id="cm-clients">{#each clients as c (c.id)}<option value={c.name}></option>{/each}</datalist>
+        <Suggest id="cm-client" placeholder={t('cm.clientPlaceholder')} bind:value={clientText} options={clients.map((c) => c.name)} />
       </div>
       <div class="field">
         <label for="cm-kind">{t('cm.kind')}</label>
-        <input id="cm-kind" class="input" list="cm-kinds" placeholder={t('cm.kindPlaceholder')} bind:value={editing.kind} />
-        <datalist id="cm-kinds">{#each kinds as k (k)}<option value={k}></option>{/each}</datalist>
+        <Suggest id="cm-kind" placeholder={t('cm.kindPlaceholder')} bind:value={editing.kind} options={kinds} />
       </div>
     </div>
     <div class="field">
@@ -562,9 +561,7 @@
       <div class="fee-row">
         <div class="field">
           <label for="cm-platform">{t('cm.platform')}</label>
-          <input id="cm-platform" class="input" list="cm-platforms" placeholder={t('cm.platformPlaceholder')} value={editing.platform}
-            oninput={(e) => setPlatform(e.currentTarget.value)} />
-          <datalist id="cm-platforms">{#each platforms as p (p)}<option value={p}></option>{/each}</datalist>
+          <Suggest id="cm-platform" placeholder={t('cm.platformPlaceholder')} value={editing.platform} options={platforms} oninput={setPlatform} />
         </div>
         <div class="field">
           <label for="cm-fee">{t('cm.fee')}</label>
@@ -1131,7 +1128,7 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 12px;
   }
-  .fee-row .input {
+  .fee-row :global(.input) {
     background: var(--surface);
   }
   .fee-input {

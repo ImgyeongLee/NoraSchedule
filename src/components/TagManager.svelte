@@ -2,6 +2,7 @@
   // Create, rename, recolor, categorize and delete event tags.
   import { Plus, Tag as TagIcon } from '@lucide/svelte';
   import Modal from './Modal.svelte';
+  import Suggest from './Suggest.svelte';
   import ColorPicker from './ColorPicker.svelte';
   import ConfirmButton from './ConfirmButton.svelte';
   import { api, type Tag } from '../lib/api';
@@ -92,10 +93,7 @@
       </div>
       <div class="field">
         <label for="tag-cat">{t('tag.category')}</label>
-        <input id="tag-cat" class="input" list="tag-categories" placeholder={t('tag.categoryPlaceholder')} bind:value={form.category} />
-        <datalist id="tag-categories">
-          {#each categories() as c (c)}<option value={c}></option>{/each}
-        </datalist>
+        <Suggest id="tag-cat" placeholder={t('tag.categoryPlaceholder')} bind:value={form.category} options={categories()} />
       </div>
       <div class="field">
         <span class="label">{t('common.color')}</span>
