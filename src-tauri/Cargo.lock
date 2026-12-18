@@ -2641,7 +2641,7 @@ dependencies = [
 
 [[package]]
 name = "nora-schedule"
-version = "0.8.1"
+version = "0.9.0"
 dependencies = [
  "active-win-pos-rs",
  "chrono",

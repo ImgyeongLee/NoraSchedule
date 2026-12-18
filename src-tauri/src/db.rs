@@ -66,7 +66,8 @@ CREATE TABLE IF NOT EXISTS todos (
     due_time     TEXT,
     created_at   INTEGER NOT NULL,
     completed_at INTEGER,
-    routine_id   INTEGER REFERENCES routines(id) ON DELETE SET NULL
+    routine_id   INTEGER REFERENCES routines(id) ON DELETE SET NULL,
+    hidden       INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_todos_parent ON todos(parent_id);
 
@@ -196,6 +197,19 @@ CREATE TABLE IF NOT EXISTS books (
     finished     TEXT,
     review       TEXT    NOT NULL DEFAULT '',
     created_at   INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS culture_items (
+    id         INTEGER PRIMARY KEY,
+    title      TEXT    NOT NULL,
+    kind       TEXT    NOT NULL,
+    activity   TEXT    NOT NULL,
+    date       TEXT,
+    rating     INTEGER NOT NULL DEFAULT 0,
+    review     TEXT    NOT NULL DEFAULT '',
+    image      TEXT,
+    fields     TEXT    NOT NULL DEFAULT '[]',
+    created_at INTEGER NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS meals (
@@ -467,6 +481,9 @@ pub struct Todo {
     /// The routine this is today's copy of (see `routines.rs`).
     #[serde(default)]
     pub routine_id: Option<i64>,
+    /// Removed from the to-do list but kept on the calendar (Settings → To-dos).
+    #[serde(default)]
+    pub hidden: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -573,6 +590,7 @@ fn todo_from_row(r: &Row) -> DbResult<Todo> {
         created_at: r.get(7)?,
         completed_at: r.get(8)?,
         routine_id: r.get(10)?,
+        hidden: r.get(11)?,
     })
 }
 
@@ -754,6 +772,13 @@ fn migrate(conn: &Connection) -> DbResult<()> {
              ALTER TABLE routines ADD COLUMN month_days TEXT NOT NULL DEFAULT '[]';
              ALTER TABLE routines ADD COLUMN start TEXT;",
         )?;
+    }
+    // To-dos removed from the list but kept on the calendar.
+    let has_todo_hidden = conn
+        .prepare("SELECT 1 FROM pragma_table_info('todos') WHERE name = 'hidden'")?
+        .exists([])?;
+    if !has_todo_hidden {
+        conn.execute_batch("ALTER TABLE todos ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0")?;
     }
     Ok(())
 }
@@ -1017,12 +1042,13 @@ impl Db {
         Ok(())
     }
 
-    /// Image files still referenced by a D-Day, book, TRPG entry, commission or diary page.
+    /// Image files still referenced by a D-Day, book, culture entry, TRPG entry, commission or diary page.
     pub fn referenced_images(&self) -> DbResult<std::collections::HashSet<String>> {
         let mut st = self.conn.prepare(
             "SELECT image FROM ddays WHERE image IS NOT NULL
              UNION SELECT image FROM trpg_entries WHERE image IS NOT NULL
              UNION SELECT image FROM books WHERE image IS NOT NULL
+             UNION SELECT image FROM culture_items WHERE image IS NOT NULL
              UNION SELECT image FROM commissions WHERE image IS NOT NULL",
         )?;
         let mut names: std::collections::HashSet<String> = st.query_map([], |r| r.get(0))?.collect::<DbResult<_>>()?;
@@ -1084,12 +1110,33 @@ impl Db {
 
     // ---- todos ------------------------------------------------------------
 
+    /// The to-do list: everything except the ones removed from it (see `hide_todo`).
     pub fn todos(&self) -> DbResult<Vec<Todo>> {
-        let mut st = self.conn.prepare(
-            "SELECT id, group_id, parent_id, title, notes, done, due, created_at, completed_at, due_time, routine_id
-             FROM todos ORDER BY id",
-        )?;
+        self.query_todos("WHERE hidden = 0")
+    }
+
+    /// Every to-do, including the ones kept only on the calendar.
+    pub fn calendar_todos(&self) -> DbResult<Vec<Todo>> {
+        self.query_todos("")
+    }
+
+    fn query_todos(&self, filter: &str) -> DbResult<Vec<Todo>> {
+        let mut st = self.conn.prepare(&format!(
+            "SELECT id, group_id, parent_id, title, notes, done, due, created_at, completed_at, due_time, routine_id, hidden
+             FROM todos {filter} ORDER BY id"
+        ))?;
         st.query_map([], todo_from_row)?.collect()
+    }
+
+    /// Takes a to-do (with its sub-todos) off the list but keeps it on the calendar, or puts it back.
+    pub fn set_todo_hidden(&self, id: i64, hidden: bool) -> DbResult<()> {
+        self.conn.execute(
+            "WITH RECURSIVE sub(id) AS (
+                SELECT ?1 UNION ALL SELECT t.id FROM todos t JOIN sub ON t.parent_id = sub.id)
+             UPDATE todos SET hidden=?2 WHERE id IN sub",
+            params![id, hidden],
+        )?;
+        Ok(())
     }
 
     pub fn add_todo(
@@ -1359,6 +1406,24 @@ pub(crate) mod tests {
 
     fn dt(s: &str) -> NaiveDateTime {
         NaiveDateTime::parse_from_str(s, DT_FMT).unwrap()
+    }
+
+    #[test]
+    fn hidden_todos_leave_the_list_but_stay_on_the_calendar() {
+        let (db, path) = temp_db();
+        let parent = db.add_todo(None, None, "parent", Some(d("2026-12-25")), None).unwrap();
+        db.add_todo(None, Some(parent), "child", None, None).unwrap();
+        let other = db.add_todo(None, None, "other", None, None).unwrap();
+
+        db.set_todo_hidden(parent, true).unwrap();
+        assert_eq!(db.todos().unwrap().iter().map(|t| t.id).collect::<Vec<_>>(), [other]);
+        let all = db.calendar_todos().unwrap();
+        assert_eq!(all.len(), 3);
+        assert_eq!(all.iter().filter(|t| t.hidden).count(), 2);
+
+        db.set_todo_hidden(parent, false).unwrap();
+        assert_eq!(db.todos().unwrap().len(), 3);
+        let _ = std::fs::remove_file(path);
     }
 
     #[test]

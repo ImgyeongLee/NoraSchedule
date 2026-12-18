@@ -24,6 +24,7 @@
   import { background, loadBackground } from './lib/background.svelte';
   import { checkForUpdates, loadUpdates } from './lib/updates.svelte';
   import { sharePomodoro } from './lib/pomodoroSync.svelte';
+  import { shareTimer } from './lib/timerSync.svelte';
   import { imageUrl } from './lib/images';
   import { loadCalPrefs } from './lib/calPrefs.svelte';
   import Home from './pages/Home.svelte';
@@ -42,7 +43,7 @@
   import Commissions from './pages/Commissions.svelte';
   import Health from './pages/Health.svelte';
   import Trpg from './pages/Trpg.svelte';
-  import Reading from './pages/Reading.svelte';
+  import Culture from './pages/Culture.svelte';
   import Settings from './pages/Settings.svelte';
 
   /** Sidebar pages in the user's order, without the ones turned off in Settings. */
@@ -64,6 +65,7 @@
     initZoom();
     pomodoro.load();
     sharePomodoro();
+    shareTimer();
     refreshTags();
     loadStickers();
     loadBackground();
@@ -342,7 +344,7 @@
         {:else if ui.page === 'commissions'}<Commissions />
         {:else if ui.page === 'health'}<Health />
         {:else if ui.page === 'trpg'}<Trpg />
-        {:else if ui.page === 'reading'}<Reading />
+        {:else if ui.page === 'reading'}<Culture />
         {:else}<Settings />{/if}
       </div>
     {/key}

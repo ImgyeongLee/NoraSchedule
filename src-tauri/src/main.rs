@@ -4,6 +4,7 @@ mod backup;
 mod bookmarks;
 mod commands;
 mod commissions;
+mod culture;
 mod db;
 mod diary;
 mod expenses;
@@ -168,6 +169,10 @@ fn main() {
             commands::books,
             commands::save_book,
             commands::delete_book,
+            commands::culture_items,
+            commands::save_culture_item,
+            commands::delete_culture_item,
+            commands::move_culture_activity,
             commands::set_setting,
             commands::events_between,
             commands::save_event,
@@ -193,6 +198,8 @@ fn main() {
             commands::add_todo,
             commands::update_todo,
             commands::set_todo_done,
+            commands::calendar_todos,
+            commands::set_todo_hidden,
             commands::delete_todo,
             commands::memos,
             commands::create_memo,

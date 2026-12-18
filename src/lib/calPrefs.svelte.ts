@@ -4,6 +4,8 @@ import { isAllDayLane } from './dates';
 import { broadcastPrefs } from './sync.svelte';
 
 export type TimePicker = 'list' | 'precise';
+/** Where done to-dos go on the calendar: their due date only ('off'), or the day they were done or added. */
+export type TodoDoneDay = 'off' | 'completed' | 'created';
 
 const SETTING = 'ui.calendar';
 
@@ -18,6 +20,11 @@ export const calPrefs = $state({
   upcomingMonths: 3,
   /** Include repeating events in it (off: they would crowd out the one-off plans). */
   upcomingRepeat: false,
+  /** Not 'off': done to-dos are recorded on the calendar on that day, and the to-do list only
+   * shows the ones done today. */
+  todoDoneDay: 'off' as TodoDoneDay,
+  /** Deleting from the to-do list keeps the to-do on the calendar. */
+  todoKeepOnCalendar: false,
 });
 
 export async function loadCalPrefs() {
@@ -29,6 +36,8 @@ export async function loadCalPrefs() {
       if (typeof saved.upcomingTable === 'boolean') calPrefs.upcomingTable = saved.upcomingTable;
       if ([1, 3, 6, 12].includes(saved.upcomingMonths)) calPrefs.upcomingMonths = saved.upcomingMonths;
       if (typeof saved.upcomingRepeat === 'boolean') calPrefs.upcomingRepeat = saved.upcomingRepeat;
+      if (['off', 'completed', 'created'].includes(saved.todoDoneDay)) calPrefs.todoDoneDay = saved.todoDoneDay;
+      if (typeof saved.todoKeepOnCalendar === 'boolean') calPrefs.todoKeepOnCalendar = saved.todoKeepOnCalendar;
     }
   } catch {
     // Corrupt setting: keep the defaults.

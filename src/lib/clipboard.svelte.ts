@@ -3,6 +3,8 @@
 // Items are copied to an in-app clipboard (and as plain text to the system clipboard, so
 // they can be pasted into other apps). Whatever the mouse is over decides what is copied
 // and where a paste lands; each page also registers a fallback paste target.
+import { calPrefs } from './calPrefs.svelte';
+import { hideTodo } from './calendarTodos';
 import { CircleCheck, ClipboardPaste, Copy, CopyPlus, Pencil, RotateCcw, Trash } from '@lucide/svelte';
 import { api, type CalEvent, type Todo } from './api';
 import { DEFAULT_COLOR } from './colors';
@@ -222,6 +224,7 @@ export async function moveEventWithUndo(e: CalEvent, start: string, end: string)
 }
 
 export async function deleteTodoWithUndo(tree: TodoTree) {
+  if (calPrefs.todoKeepOnCalendar) return hideTodo(tree.todo);
   const snapshot: TodoTree = JSON.parse(JSON.stringify(tree));
   pointer.copy = null;
   try {

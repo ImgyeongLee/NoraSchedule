@@ -105,7 +105,8 @@
     open({
       id: 0,
       kind: tab,
-      name: draft.note.trim(),
+      // A multi-line memo: its first line names the item.
+      name: draft.note.trim().split('\n')[0].trim(),
       amount: Number(draft.amount) || 0,
       category: sameSide ? draft.category : categoriesFor(tab)[0].id,
       day: null,

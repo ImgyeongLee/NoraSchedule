@@ -72,6 +72,27 @@ export async function saveExpenseSettings(currency: string, budget: number | nul
   await api.setSetting('expense.budget', expenseSettings.budget ? String(expenseSettings.budget) : '').catch(() => {});
 }
 
+/** Reusable memo texts for entries ("Lunch with …", a receipt checklist, …), kept in the database. */
+export const noteTemplates = $state({ list: [] as string[], loaded: false });
+const TEMPLATES_KEY = 'expense.noteTemplates';
+
+export async function loadNoteTemplates() {
+  if (noteTemplates.loaded) return;
+  const raw = await api.getSetting(TEMPLATES_KEY).catch(() => null);
+  try {
+    const list = JSON.parse(raw ?? '[]');
+    noteTemplates.list = Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string' && x.trim() !== '') : [];
+  } catch {
+    noteTemplates.list = [];
+  }
+  noteTemplates.loaded = true;
+}
+
+export async function saveNoteTemplates(list: string[]) {
+  noteTemplates.list = list;
+  await api.setSetting(TEMPLATES_KEY, JSON.stringify(list)).catch(() => {});
+}
+
 export function fmtMoney(amount: number, currency = expenseSettings.currency || 'USD'): string {
   const digits = NO_DECIMALS.has(currency) ? 0 : 2;
   return new Intl.NumberFormat(intlLocale(), {

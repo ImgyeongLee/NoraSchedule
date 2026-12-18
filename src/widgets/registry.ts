@@ -15,6 +15,7 @@ import ImageCardWidget from './ImageCardWidget.svelte';
 import MemosWidget from './MemosWidget.svelte';
 import PomodoroWidget from './PomodoroWidget.svelte';
 import ProgressWidget from './ProgressWidget.svelte';
+import TimerWidget from './TimerWidget.svelte';
 import TodosWidget from './TodosWidget.svelte';
 import UpcomingWidget from './UpcomingWidget.svelte';
 import WeekChartWidget from './WeekChartWidget.svelte';
@@ -33,6 +34,7 @@ export const WIDGET_COMPONENTS: Record<WidgetId, Component<any>> = {
   todos: TodosWidget,
   ddays: DDaysWidget,
   pomodoro: PomodoroWidget,
+  timer: TimerWidget,
   working: WorkingWidget,
   weekChart: WeekChartWidget,
   progress: ProgressWidget,

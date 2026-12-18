@@ -33,10 +33,10 @@ export const panelApi = {
 };
 
 /** Image cards belong to an Overview tile, so they are not offered in the panel. The Pomodoro
- * tile mirrors the main window's timer (see pomodoro.svelte.ts). */
+ * and timer tiles mirror the main window's timers (see pomodoroSync and timerSync). */
 export const PANEL_WIDGETS: WidgetId[] = [
   'agenda', 'todos', 'calendar', 'ddays', 'dday', 'greeting', 'memos', 'working', 'weekChart', 'progress',
-  'bookmarks', 'expenses', 'health', 'commissions', 'upcoming', 'pomodoro',
+  'bookmarks', 'expenses', 'health', 'commissions', 'upcoming', 'pomodoro', 'timer',
 ];
 export const DEFAULT_PANEL_WIDGETS: WidgetId[] = ['agenda', 'todos', 'calendar'];
 const WIDGETS_SETTING = 'panel.widgets';
@@ -52,6 +52,20 @@ export async function loadPanelWidgets(): Promise<WidgetId[]> {
 }
 
 export const savePanelWidgets = (ids: WidgetId[]) => api.setSetting(WIDGETS_SETTING, JSON.stringify(ids));
+
+/** Which D-Day the panel's "D-Day card" shows: the next upcoming one, the first in the order
+ * set on the D-Day page, or one picked by id. */
+export type PanelDday = 'upcoming' | 'first' | number;
+const DDAY_SETTING = 'panel.dday';
+
+export async function loadPanelDday(): Promise<PanelDday> {
+  const v = (await api.getSetting(DDAY_SETTING).catch(() => null)) ?? 'upcoming';
+  if (v === 'first') return 'first';
+  const id = Number(v);
+  return Number.isInteger(id) && id > 0 ? id : 'upcoming';
+}
+
+export const savePanelDday = (v: PanelDday) => api.setSetting(DDAY_SETTING, String(v));
 
 /** Only real pages may be opened from a navigation message. */
 export const isPage = (p: unknown): p is Page => p === 'settings' || PAGES.some((x) => x.id === p);

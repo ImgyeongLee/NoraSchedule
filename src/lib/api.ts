@@ -104,6 +104,8 @@ export interface Todo {
   completed_at: number | null;
   /** Set on today's copy of a routine. */
   routine_id?: number | null;
+  /** Removed from the to-do list but kept on the calendar (only from `calendarTodos`). */
+  hidden?: boolean;
 }
 
 export type RoutineFreq = 'weekly' | 'biweekly' | 'monthly';
@@ -372,11 +374,41 @@ export interface Book {
   created_at: number;
 }
 
+export type CultureKind = 'exhibition' | 'movie' | 'music' | 'game' | 'other';
+/**
+ * Activity id: built in `watched`, `made` (took part / worked on it), `owned`, `planned`, or one the
+ * user added (`a-…`); names and order are in lib/cultureActs.svelte.ts.
+ */
+export type CultureActivity = string;
+
+export interface CultureField {
+  label: string;
+  value: string;
+}
+
+export interface CultureItem {
+  id: number;
+  title: string;
+  kind: CultureKind;
+  activity: CultureActivity;
+  /** When it was seen or done; for `planned`, when it is planned for. */
+  date: DateStr | null;
+  /** Half stars: 0 (not rated) to 10 (five stars). */
+  rating: number;
+  /** Review or work notes, Markdown. */
+  review: string;
+  /** Poster or key image file name, see lib/images.ts. */
+  image: string | null;
+  /** Free-form extra details ("Director", "Venue", …). */
+  fields: CultureField[];
+  created_at: number;
+}
+
 export interface BackupManifest {
   format: number;
   app_version: string;
   exported_at: number;
-  counts: { events: number; todos: number; memos: number; ddays: number; bookmarks: number; expenses: number; trpg?: number; books?: number; meals?: number; workouts?: number; commissions?: number; diary?: number; images: number };
+  counts: { events: number; todos: number; memos: number; ddays: number; bookmarks: number; expenses: number; trpg?: number; books?: number; culture?: number; meals?: number; workouts?: number; commissions?: number; diary?: number; images: number };
 }
 
 export interface Memo {
@@ -488,6 +520,10 @@ export const api = {
   updateTodo: (todo: Todo) => invoke<void>('update_todo', { todo }),
   setTodoDone: (id: number, done: boolean) => invoke<void>('set_todo_done', { id, done }),
   deleteTodo: (id: number) => invoke<void>('delete_todo', { id }),
+  /** Every to-do, including the ones removed from the list but kept on the calendar. */
+  calendarTodos: () => invoke<Todo[]>('calendar_todos'),
+  /** Takes a to-do (and its sub-todos) off the list but keeps it on the calendar, or puts it back. */
+  setTodoHidden: (id: number, hidden: boolean) => invoke<void>('set_todo_hidden', { id, hidden }),
 
   bookmarkFolders: () => invoke<BookmarkFolder[]>('bookmark_folders'),
   saveBookmarkFolder: (folder: BookmarkFolder) => invoke<number>('save_bookmark_folder', { folder }),
@@ -549,6 +585,12 @@ export const api = {
   books: () => invoke<Book[]>('books'),
   saveBook: (book: Book) => invoke<number>('save_book', { book }),
   deleteBook: (id: number) => invoke<Book | null>('delete_book', { id }),
+
+  cultureItems: () => invoke<CultureItem[]>('culture_items'),
+  saveCultureItem: (item: CultureItem) => invoke<number>('save_culture_item', { item }),
+  deleteCultureItem: (id: number) => invoke<CultureItem | null>('delete_culture_item', { id }),
+  /** Moves every record of one activity to another; returns how many moved. */
+  moveCultureActivity: (from: string, to: string) => invoke<number>('move_culture_activity', { from, to }),
 
   memos: () => invoke<Memo[]>('memos'),
   createMemo: (title: string, groupId: number | null = null) => invoke<number>('create_memo', { title, groupId }),

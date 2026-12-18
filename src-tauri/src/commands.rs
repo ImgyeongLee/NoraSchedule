@@ -10,6 +10,7 @@ use crate::backup::{self, Manifest};
 use crate::bookmarks::{Bookmark, BookmarkFolder};
 use crate::commissions::{Commission, CommissionClient};
 use crate::diary::DiaryEntry;
+use crate::culture::CultureItem;
 use crate::expenses::{Expense, ExpensePreset};
 use crate::routines::Routine;
 use crate::health::{self, Meal, Workout};
@@ -253,6 +254,16 @@ pub fn set_todo_done(state: State<AppState>, id: i64, done: bool) -> CmdResult<(
 }
 
 #[tauri::command]
+pub fn calendar_todos(state: State<AppState>) -> CmdResult<Vec<Todo>> {
+    with_db(&state, |db| db.calendar_todos())
+}
+
+#[tauri::command]
+pub fn set_todo_hidden(state: State<AppState>, id: i64, hidden: bool) -> CmdResult<()> {
+    with_db(&state, |db| db.set_todo_hidden(id, hidden))
+}
+
+#[tauri::command]
 pub fn delete_todo(state: State<AppState>, id: i64) -> CmdResult<()> {
     with_db(&state, |db| db.delete_todo(id))
 }
@@ -491,6 +502,38 @@ pub fn save_book(state: State<AppState>, book: Book) -> CmdResult<i64> {
 #[tauri::command]
 pub fn delete_book(state: State<AppState>, id: i64) -> CmdResult<Option<Book>> {
     with_db(&state, |db| db.delete_book(id))
+}
+
+// ---- culture log -----------------------------------------------------------------
+
+#[tauri::command]
+pub fn culture_items(state: State<AppState>) -> CmdResult<Vec<CultureItem>> {
+    with_db(&state, |db| db.culture_items())
+}
+
+#[tauri::command]
+pub fn save_culture_item(state: State<AppState>, item: CultureItem) -> CmdResult<i64> {
+    let item = item.cleaned();
+    if !item.is_valid() {
+        return Err("invalid culture item".into());
+    }
+    let id = with_db(&state, |db| db.save_culture_item(&item))?;
+    // A replaced or removed poster is no longer referenced: delete the file.
+    remove_unused_images(state)?;
+    Ok(id)
+}
+
+#[tauri::command]
+pub fn move_culture_activity(state: State<AppState>, from: String, to: String) -> CmdResult<usize> {
+    if !crate::culture::is_activity_id(&from) || !crate::culture::is_activity_id(&to) {
+        return Err("invalid activity".into());
+    }
+    with_db(&state, |db| db.move_culture_activity(&from, &to))
+}
+
+#[tauri::command]
+pub fn delete_culture_item(state: State<AppState>, id: i64) -> CmdResult<Option<CultureItem>> {
+    with_db(&state, |db| db.delete_culture_item(id))
 }
 
 // ---- expenses -------------------------------------------------------------------

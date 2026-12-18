@@ -8,7 +8,9 @@
   import { imageUrl } from '../lib/images';
   import { data, load, ui } from '../lib/state.svelte';
 
-  let { ddayId = null }: { ddayId?: number | null } = $props();
+  // `first`: when no D-Day is picked, the first in the order set on the D-Day page instead of
+  // the next upcoming one (overlay panel setting).
+  let { ddayId = null, first = false }: { ddayId?: number | null; first?: boolean } = $props();
   let ddays = $state<DDay[]>([]);
 
   $effect(() => {
@@ -18,7 +20,10 @@
 
   // The chosen D-Day, or the next upcoming one (also when the chosen one was deleted).
   const dday = $derived(
-    ddays.find((d) => d.id === ddayId) ?? byDdayTarget(ddays.filter((d) => ddayUpcoming(d)))[0] ?? ddays[ddays.length - 1],
+    ddays.find((d) => d.id === ddayId) ??
+      (first ? [...ddays].sort((a, b) => a.position - b.position || a.date.localeCompare(b.date) || a.id - b.id)[0] : undefined) ??
+      byDdayTarget(ddays.filter((d) => ddayUpcoming(d)))[0] ??
+      ddays[ddays.length - 1],
   );
 
   /** Empty for "Day N", which the D+N label already says. */

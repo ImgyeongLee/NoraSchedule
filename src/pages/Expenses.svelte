@@ -6,6 +6,7 @@
   } from '@lucide/svelte';
   import Modal from '../components/Modal.svelte';
   import DateField from '../components/DateField.svelte';
+  import MemoField from '../components/MemoField.svelte';
   import StatCard from '../components/StatCard.svelte';
   import FixedItems from '../components/FixedItems.svelte';
   import BarChart from '../components/BarChart.svelte';
@@ -279,10 +280,8 @@
           </button>
         {/each}
       </div>
-      <div class="row">
-        <div class="date"><DateField value={date} label={t('common.date')} onchange={(v) => v && (date = v)} /></div>
-        <input class="input" placeholder={kind === 'income' ? t('ex.incomeNotePlaceholder') : t('ex.notePlaceholder')} bind:value={note} onkeydown={(e) => e.key === 'Enter' && !e.isComposing && add()} />
-      </div>
+      <div class="date full"><DateField value={date} label={t('common.date')} onchange={(v) => v && (date = v)} /></div>
+      <MemoField bind:value={note} placeholder={kind === 'income' ? t('ex.incomeNotePlaceholder') : t('ex.notePlaceholder')} onsubmit={add} />
       {#if kind === 'income' && category === 'commission' && expenseSettings.linkCommissions}
         <p class="faint small link-hint"><Brush size={13} /> {t('ex.commissionHint')}</p>
       {/if}
@@ -335,11 +334,13 @@
         {#if r.type === 'entry'}
           {@const e = r.e}
           {@const c = categoryOf(e.category)}
+          {@const [first, ...more] = e.note.split('\n').filter((l) => l.trim())}
           <button class="expense" class:income={e.kind === 'income'} style:--c={c.color} onclick={() => (editing = { ...e })} oncontextmenu={(ev) => rowMenu(ev, e)}>
             <span class="cat-icon"><c.icon size={18} /></span>
             <span class="exp-text">
-              <span class="strong">{e.note || t(c.label)}</span>
-              {#if e.note}<span class="faint small">{t(c.label)}</span>{/if}
+              <span class="strong">{first || t(c.label)}</span>
+              {#if more.length}<span class="memo-more muted small">{more.join('\n')}</span>{/if}
+              {#if first}<span class="faint small">{t(c.label)}</span>{/if}
             </span>
             <span class="exp-amount tabular">{e.kind === 'income' ? '+' : ''}{fmtMoney(e.amount)}</span>
           </button>
@@ -396,9 +397,13 @@
         {/each}
       </div>
     </div>
-    <div class="row">
-      <div class="date"><DateField value={editing.date} label={t('common.date')} onchange={(v) => editing && v && (editing.date = v)} /></div>
-      <input class="input" placeholder={editing.kind === 'income' ? t('ex.incomeNotePlaceholder') : t('ex.notePlaceholder')} bind:value={editing.note} />
+    <div class="field">
+      <span class="label">{t('common.date')}</span>
+      <div class="date full"><DateField value={editing.date} label={t('common.date')} onchange={(v) => editing && v && (editing.date = v)} /></div>
+    </div>
+    <div class="field">
+      <label for="ex-note">{t('ex.memo')}</label>
+      <MemoField id="ex-note" bind:value={editing.note} placeholder={editing.kind === 'income' ? t('ex.incomeNotePlaceholder') : t('ex.notePlaceholder')} onsubmit={saveEdit} />
     </div>
     {#snippet footer()}
       <ConfirmButton onconfirm={() => { const e = editing; editing = null; if (e) remove(e); }} />
@@ -595,6 +600,18 @@
   .date {
     flex: 0 0 210px;
     min-width: 0;
+  }
+  .date.full {
+    flex: none;
+    width: 100%;
+  }
+  .memo-more {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    white-space: pre-line;
   }
   .add-btn {
     height: 44px;

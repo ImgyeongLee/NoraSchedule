@@ -1,14 +1,29 @@
 <script lang="ts">
-  // A todo on the calendar: click to tick it off, double-click to open the Todos page.
-  import { CircleCheck, Circle } from '@lucide/svelte';
+  // A todo on the calendar: click to tick it off, double-click to open the Todos page,
+  // right-click to delete it (or put one removed from the list back on it).
+  import { CircleCheck, Circle, ListRestart, ListTodo, Trash } from '@lucide/svelte';
+  import { api } from '../lib/api';
+  import { isSecondaryClick, openMenu, type MenuItem } from '../lib/menu.svelte';
   import type { CalTodo } from '../lib/lanes';
   import { hex } from '../lib/colors';
   import { setCalendarTodoDone } from '../lib/calendarTodos';
   import { t } from '../lib/i18n.svelte';
-  import { ui } from '../lib/state.svelte';
+  import { mutate, ui } from '../lib/state.svelte';
 
   let { item, compact = false, style = '' }: { item: CalTodo; compact?: boolean; style?: string } = $props();
   const todo = $derived(item.todo);
+
+  function menu(e: MouseEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    const items: MenuItem[] = [
+      { label: t('cal.openTodos'), icon: ListTodo, action: () => (ui.page = 'todos') },
+      ...(todo.hidden ? [{ label: t('todo.restore'), icon: ListRestart, action: () => mutate(api.setTodoHidden(todo.id, false), t('todo.restored')) }] : []),
+      'separator',
+      { label: t('menu.delete'), icon: Trash, danger: true, action: () => mutate(api.deleteTodo(todo.id), t('todo.deleted')) },
+    ];
+    openMenu(e, items);
+  }
 </script>
 
 <button
@@ -17,8 +32,9 @@
   class:compact
   {style}
   style:--c={hex(item.color)}
-  title={[todo.title, todo.notes, t(todo.done ? 'cal.todoUndoHint' : 'cal.todoDoneHint')].filter(Boolean).join('\n')}
-  onclick={(e) => { e.stopPropagation(); setCalendarTodoDone(todo, !todo.done); }}
+  title={[todo.title, todo.notes, todo.hidden ? t('todo.hiddenNote') : '', t(todo.done ? 'cal.todoUndoHint' : 'cal.todoDoneHint')].filter(Boolean).join('\n')}
+  onclick={(e) => { e.stopPropagation(); if (!isSecondaryClick(e)) setCalendarTodoDone(todo, !todo.done); }}
+  oncontextmenu={menu}
   ondblclick={(e) => { e.stopPropagation(); ui.page = 'todos'; }}
   onpointerdown={(e) => e.stopPropagation()}
 >

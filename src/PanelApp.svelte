@@ -15,16 +15,18 @@
   import { refreshTags } from './lib/tags.svelte';
   import { loadCalPrefs } from './lib/calPrefs.svelte';
   import { initSync } from './lib/sync.svelte';
-  import { loadPanelWidgets, panelApi } from './lib/panel';
+  import { loadPanelDday, loadPanelWidgets, panelApi, type PanelDday } from './lib/panel';
   import { mirrorPomodoro } from './lib/pomodoroSync.svelte';
+  import { mirrorTimer } from './lib/timerSync.svelte';
 
   let widgets = $state<WidgetId[]>([]);
+  let ddayPick = $state<PanelDday>('upcoming');
   let onTop = $state(true);
   let collapsed = $state(false);
 
   async function reloadPrefs() {
     await Promise.all([initTheme(), initLocale(), loadCalPrefs()]);
-    widgets = await loadPanelWidgets();
+    [widgets, ddayPick] = await Promise.all([loadPanelWidgets(), loadPanelDday()]);
     const status = await panelApi.status().catch(() => null);
     onTop = status?.on_top ?? onTop;
     collapsed = status?.collapsed ?? collapsed;
@@ -36,6 +38,7 @@
     refreshTags();
     initSync(data, refreshTags, reloadPrefs);
     mirrorPomodoro();
+    mirrorTimer();
   });
 
   // Widgets "navigate" by setting ui.page (and the day or memo to open). There are no
@@ -81,7 +84,7 @@
     {#each widgets as id (id)}
       {@const Widget = WIDGET_COMPONENTS[id]}
       <div class="tile" style:height="{heightOf(id)}px">
-        <div class="content"><Widget ddayId={null} /></div>
+        <div class="content"><Widget ddayId={typeof ddayPick === 'number' ? ddayPick : null} first={ddayPick === 'first'} /></div>
       </div>
     {:else}
       <p class="muted small empty">{t('panel.empty')}</p>

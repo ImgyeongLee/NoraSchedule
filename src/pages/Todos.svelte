@@ -1,8 +1,9 @@
 <script lang="ts">
   import Select from '../components/Select.svelte';
-  import { Columns3, FolderPlus, Inbox, Layers, List, PartyPopper, Pencil, Plus, Repeat, Sparkles, Sun } from '@lucide/svelte';
+  import { CalendarRange, Columns3, FolderPlus, Inbox, Layers, List, PartyPopper, Pencil, Plus, Repeat, Sparkles, Sun } from '@lucide/svelte';
   import RoutineManager from '../components/RoutineManager.svelte';
   import TodoBoard from '../components/TodoBoard.svelte';
+  import TodoMonths from '../components/TodoMonths.svelte';
   import TodoItem from './TodoItem.svelte';
   import Modal from '../components/Modal.svelte';
   import ColorPicker from '../components/ColorPicker.svelte';
@@ -13,7 +14,8 @@
   import { openMenu } from '../lib/menu.svelte';
   import { api, type Todo, type TodoGroup } from '../lib/api';
   import { PALETTE, hex } from '../lib/colors';
-  import { today } from '../lib/dates';
+  import { today, tsToDate } from '../lib/dates';
+  import { calPrefs } from '../lib/calPrefs.svelte';
   import { data, load, mutate } from '../lib/state.svelte';
   import { t } from '../lib/i18n.svelte';
 
@@ -37,12 +39,14 @@
       /* not remembered; fine */
     }
   });
-  // "All" as one list, or one column per group side by side; remembered in this browser.
-  type Layout = 'list' | 'board';
+  // One list, one column per group side by side ("All" only), or sections by month;
+  // remembered in this browser.
+  type Layout = 'list' | 'board' | 'month';
   const LAYOUT_KEY = 'nora.todos.layout';
   function readLayout(): Layout {
     try {
-      return localStorage.getItem(LAYOUT_KEY) === 'board' ? 'board' : 'list';
+      const v = localStorage.getItem(LAYOUT_KEY);
+      return v === 'board' || v === 'month' ? v : 'list';
     } catch {
       return 'list';
     }
@@ -57,8 +61,17 @@
     }
   });
   const board = $derived(layout === 'board' && filter === 'all');
+  /** "Today" is already one short list; months make no sense there. */
+  const byMonth = $derived(layout === 'month' && filter !== 'today');
 
-  let todos = $state<Todo[]>([]);
+  let allTodos = $state<Todo[]>([]);
+  /** With done to-dos recorded on the calendar (Settings → To-dos), the list keeps only the
+   * ones done today; the earlier ones are on the calendar. */
+  const todos = $derived(
+    calPrefs.todoDoneDay === 'off'
+      ? allTodos
+      : allTodos.filter((x) => !(x.done && x.parent_id === null && x.completed_at && tsToDate(x.completed_at) < todayStr)),
+  );
   let groups = $state<TodoGroup[]>([]);
   let newTitle = $state('');
   let newDue = $state<string | null>(null);
@@ -68,7 +81,7 @@
 
   $effect(() => {
     data.version;
-    load(api.todos(), []).then((t) => (todos = t));
+    load(api.todos(), []).then((t) => (allTodos = t));
     load(api.todoGroups(), []).then((g) => {
       groups = g;
       if (typeof filter === 'number' && !g.some((x) => x.id === filter)) filter = 'all';
@@ -199,12 +212,15 @@
       </div>
       <span class="spacer"></span>
       <label class="row show-done">
-        <input type="checkbox" class="switch" bind:checked={showDone} /> {t('todo.showCompleted')}
+        <input type="checkbox" class="switch" bind:checked={showDone} /> {calPrefs.todoDoneDay === 'off' ? t('todo.showCompleted') : t('todo.showCompletedToday')}
       </label>
-      {#if filter === 'all'}
+      {#if filter !== 'today'}
         <div class="segmented layout-pick" role="group" aria-label={t('todo.layout')}>
-          <button class:active={layout === 'list'} onclick={() => (layout = 'list')} title={t('todo.layoutList')}><List size={15} /> {t('todo.layoutList')}</button>
-          <button class:active={layout === 'board'} onclick={() => (layout = 'board')} title={t('todo.layoutBoard')}><Columns3 size={15} /> {t('todo.layoutBoard')}</button>
+          <button class:active={!board && !byMonth} onclick={() => (layout = 'list')} title={t('todo.layoutList')}><List size={15} /> {t('todo.layoutList')}</button>
+          {#if filter === 'all'}
+            <button class:active={board} onclick={() => (layout = 'board')} title={t('todo.layoutBoard')}><Columns3 size={15} /> {t('todo.layoutBoard')}</button>
+          {/if}
+          <button class:active={byMonth} onclick={() => (layout = 'month')} title={t('todo.layoutMonthTip')}><CalendarRange size={15} /> {t('todo.layoutMonth')}</button>
         </div>
       {/if}
     </div>
@@ -227,6 +243,9 @@
       <div class="quick-deadline"><DeadlinePicker bind:due={newDue} bind:time={newTime} compact /></div>
     </div>
 
+    {#if byMonth}
+      <TodoMonths {roots} {children} groups={groupMap} {showDone} showGroup={typeof filter !== 'number'} onedit={(x) => (editing = { ...x })} />
+    {:else}
     <div
       class="items card"
       role="list"
@@ -246,6 +265,7 @@
         </div>
       {/each}
     </div>
+    {/if}
     <p class="faint small hint">{t('todo.tip')}</p>
     {/if}
     {/if}

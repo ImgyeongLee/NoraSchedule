@@ -2,7 +2,7 @@
 // Loaded from main.ts only when `import.meta.env.DEV` and Tauri is absent.
 // Supports `?page=todos&theme=dark` to open a specific page.
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
-import type { ExpensePreset, Condition, Medication, MedLog, SleepLog, Routine, Activity, Bookmark, BookmarkFolder, CalEvent, DDay, Commission, CommissionClient, DiaryEntry, Expense, Meal, Memo, MemoGroup, Workout, PomodoroSession, Tag, Todo, TodoGroup, TrpgEntry, Book } from './api';
+import type { ExpensePreset, Condition, Medication, MedLog, SleepLog, Routine, Activity, Bookmark, BookmarkFolder, CalEvent, DDay, Commission, CommissionClient, DiaryEntry, Expense, Meal, Memo, MemoGroup, Workout, PomodoroSession, Tag, Todo, TodoGroup, TrpgEntry, Book, CultureItem } from './api';
 import { addDays, addMinutes, addMonths, dayStartTs, diffDays, eventSpan, parseYmd, timeOf, today, toDateTime } from './dates';
 import { routineDue } from './routines';
 
@@ -236,15 +236,38 @@ export function installMock() {
     book(3006, '어떤 물질의 사랑', '천선란', 'want'),
     book(3007, 'Klara and the Sun', 'Kazuo Ishiguro', 'want'),
   ];
+  const culture = (id: number, title: string, kind: CultureItem['kind'], activity: CultureItem['activity'], date: string | null, extra: Partial<CultureItem> = {}): CultureItem => ({
+    id, title, kind, activity, date, rating: 0, review: '', image: null, fields: [], created_at: now - 86_400 * (id - 3990), ...extra,
+  });
+  const cultureItems: CultureItem[] = [
+    culture(4000, '모네에서 앤디 워홀까지', 'exhibition', 'watched', addDays(t, -3), { rating: 9, review: '빛을 그린 방이 제일 좋았다.', fields: [{ label: '장소', value: '예술의전당 한가람미술관' }, { label: '함께한 사람', value: '지민' }] }),
+    culture(4001, '패스트 라이브즈', 'movie', 'watched', addDays(t, -9), { rating: 10, fields: [{ label: '감독', value: '셀린 송' }, { label: '극장', value: 'CGV 용산' }] }),
+    culture(4002, '오페라의 유령', 'other', 'planned', addDays(t, 12), { fields: [{ label: '장르', value: '뮤지컬' }, { label: '좌석', value: 'R석 1층 7열' }] }),
+    culture(4003, '스텔라 블레이드', 'game', 'made', addDays(t, -20), { rating: 7, review: '팬아트 작업 기록:\n\n- 러프 2시간\n- 채색 5시간', fields: [{ label: '플랫폼', value: 'PS5' }] }),
+    culture(4004, 'The Tortured Poets Department', 'music', 'owned', addDays(t, -40), { rating: 8, fields: [{ label: '아티스트', value: 'Taylor Swift' }, { label: '형태', value: 'LP' }] }),
+    culture(4005, '듄: 파트 2', 'movie', 'watched', addDays(t, -75), { rating: 9 }),
+    culture(4006, '젤다의 전설 티어스 오브 더 킹덤', 'game', 'watched', addDays(t, -120), { rating: 10, fields: [{ label: '플레이 시간', value: '180시간' }] }),
+    culture(4007, '서울 일러스트레이션 페어', 'exhibition', 'made', addDays(t, -160), { review: '부스 참가. 엽서 120장 판매.' }),
+    culture(4008, '새 앨범 발매 콘서트', 'music', 'planned', null),
+    ...Array.from({ length: 40 }, (_, i) =>
+      culture(4100 + i, `기록 ${i + 1}`, (['exhibition', 'movie', 'music', 'game', 'other'] as const)[i % 5], 'watched', addDays(t, -((i * 37) % 330) - 1), { rating: (i * 3) % 11 })),
+  ];
   const settings: Record<string, string> = { 'expense.currency': 'KRW', 'expense.budget': '1200000' };
   const previewLocale = new URLSearchParams(location.search).get('locale');
   if (previewLocale) settings['ui.locale'] = previewLocale;
+  // Extra settings for a preview run (e.g. the overlay panel's widgets), as JSON in localStorage.
+  try {
+    Object.assign(settings, JSON.parse(localStorage.getItem('nora.previewSettings') ?? '{}'));
+  } catch {
+    /* none */
+  }
   let tracker = { paused: false, idle_threshold_secs: 300, tracked_apps: ['Code', 'Google Chrome'] };
 
   // The window code (overlay panel, sync) asks which window it is running in.
   mockWindows('main');
   mockIPC((cmd, a: any) => {
     switch (cmd) {
+      case 'panel_status': return { open: false, enabled: false, on_top: true, autostart: false, collapsed: false };
       case 'get_setting': return settings[a.key] ?? null;
       case 'set_setting': settings[a.key] = a.value; return null;
       case 'events_between': {
@@ -312,7 +335,9 @@ export function installMock() {
       case 'add_todo_group': groups.push({ id: nextId, name: a.name, color: a.color }); return nextId++;
       case 'update_todo_group': Object.assign(groups.find((g) => g.id === a.group.id)!, a.group); return null;
       case 'delete_todo_group': groups.splice(groups.findIndex((g) => g.id === a.id), 1); todos.forEach((x) => x.group_id === a.id && (x.group_id = null)); return null;
-      case 'todos': materialize(); return todos;
+      case 'todos': materialize(); return todos.filter((x) => !x.hidden);
+      case 'calendar_todos': return todos;
+      case 'set_todo_hidden': { const hide = (id: number) => { todos.find((x) => x.id === id)!.hidden = a.hidden; todos.filter((c) => c.parent_id === id).forEach((c) => hide(c.id)); }; hide(a.id); return null; }
       case 'routines': return routines;
       case 'save_routine': {
         const r = a.routine as Routine;
@@ -493,14 +518,22 @@ export function installMock() {
         books.push({ ...a.book, id: nextId, created_at: a.book.created_at || Math.floor(Date.now() / 1000) }); return nextId++;
       }
       case 'delete_book': { const i = books.findIndex((b) => b.id === a.id); return i < 0 ? null : books.splice(i, 1)[0]; }
-      case 'plugin:app|version': return '0.8.1';
-      case 'latest_release': return { version: '0.8.1', url: 'https://github.com/ImgyeongLee/NoraSchedule/releases/tag/v0.8.1' };
+      case 'culture_items': return [...cultureItems].sort((x, y) => (x.date === null ? 1 : 0) - (y.date === null ? 1 : 0) || (y.date ?? '').localeCompare(x.date ?? '') || y.created_at - x.created_at);
+      case 'save_culture_item': {
+        const item = { ...a.item, title: a.item.title.trim(), fields: a.item.fields.filter((f: { label: string; value: string }) => f.label.trim() || f.value.trim()) };
+        if (item.id) { Object.assign(cultureItems.find((c) => c.id === item.id)!, item); return item.id; }
+        cultureItems.push({ ...item, id: nextId, created_at: item.created_at || Math.floor(Date.now() / 1000) }); return nextId++;
+      }
+      case 'move_culture_activity': { const moved = cultureItems.filter((c) => c.activity === a.from); moved.forEach((c) => (c.activity = a.to)); return moved.length; }
+      case 'delete_culture_item': { const i = cultureItems.findIndex((c) => c.id === a.id); return i < 0 ? null : cultureItems.splice(i, 1)[0]; }
+      case 'plugin:app|version': return '0.9.0';
+      case 'latest_release': return { version: '0.9.0', url: 'https://github.com/ImgyeongLee/NoraSchedule/releases/tag/v0.9.0' };
       case 'plugin:dialog|save': return '/Users/you/Documents/Nora-backup.nora';
       case 'plugin:dialog|open': return '/Users/you/Documents/Nora-backup.nora';
       case 'export_data':
       case 'inspect_backup':
         return { format: 1, app_version: '0.1.0', exported_at: now - 86_400 * 3,
-          counts: { events: events.length, todos: todos.length, memos: memos.length, ddays: ddays.length, bookmarks: bookmarks.length, expenses: expenses.length, trpg: trpg.length, books: books.length, meals: meals.length, workouts: workouts.length, commissions: commissions.length, diary: diary.length, images: 2 } };
+          counts: { events: events.length, todos: todos.length, memos: memos.length, ddays: ddays.length, bookmarks: bookmarks.length, expenses: expenses.length, trpg: trpg.length, books: books.length, culture: cultureItems.length, meals: meals.length, workouts: workouts.length, commissions: commissions.length, diary: diary.length, images: 2 } };
       case 'import_data':
       case 'reset_all_data':
         return null;

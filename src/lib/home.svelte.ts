@@ -1,7 +1,7 @@
 // Overview dashboard: which tiles are shown, in what order and size.
 import type { Component } from 'svelte';
 import {
-  Activity, Bookmark, Brush, CalendarRange, CalendarCheck, CalendarDays, CalendarHeart, ChartColumn, Hand, ListTodo, NotebookPen, Salad, Target, Timer,
+  Activity, AlarmClock, Bookmark, Brush, CalendarRange, CalendarCheck, CalendarDays, CalendarHeart, ChartColumn, Hand, ListTodo, NotebookPen, Salad, Target, Timer,
   Image as ImageIcon, Trophy, Wallet,
 } from '@lucide/svelte';
 import { api } from './api';
@@ -10,7 +10,7 @@ import type { Key } from './i18n.svelte';
 
 export type TileSize = 'sm' | 'wide' | 'tall' | 'large';
 export type WidgetId =
-  | 'greeting' | 'agenda' | 'calendar' | 'todos' | 'ddays' | 'dday' | 'pomodoro' | 'working' | 'weekChart' | 'progress'
+  | 'greeting' | 'agenda' | 'calendar' | 'todos' | 'ddays' | 'dday' | 'pomodoro' | 'timer' | 'working' | 'weekChart' | 'progress'
   | 'memos' | 'bookmarks' | 'expenses' | 'commissions' | 'health' | 'upcoming' | 'image';
 
 export interface Tile {
@@ -35,6 +35,7 @@ export const WIDGETS: Record<WidgetId, { name: Key; desc: Key; icon: IconCompone
   ddays: { name: 'w.ddays', desc: 'w.ddays.desc', icon: Target, defaultSize: 'sm' },
   dday: { name: 'w.dday', desc: 'w.dday.desc', icon: CalendarHeart, defaultSize: 'sm', multiple: true },
   pomodoro: { name: 'w.pomodoro', desc: 'w.pomodoro.desc', icon: Timer, defaultSize: 'sm' },
+  timer: { name: 'w.timer', desc: 'w.timer.desc', icon: AlarmClock, defaultSize: 'sm' },
   working: { name: 'w.working', desc: 'w.working.desc', icon: Activity, defaultSize: 'sm' },
   weekChart: { name: 'w.weekChart', desc: 'w.weekChart.desc', icon: ChartColumn, defaultSize: 'wide' },
   progress: { name: 'w.progress', desc: 'w.progress.desc', icon: Trophy, defaultSize: 'sm' },

@@ -15,6 +15,18 @@ export const MAX_SECONDS = 24 * 3600;
 
 const SETTING = 'timer';
 
+/** What the overlay panel needs to show the main window's timer (see timerSync.svelte.ts). */
+export interface TimerSnapshot {
+  seconds: number;
+  endsAt: number | null;
+  pausedRemaining: number;
+  finished: boolean;
+  rounds: number;
+  nonstop: boolean;
+  presets: number[];
+}
+export type TimerCommand = { action: 'toggle' | 'done' } | { action: 'set'; seconds: number };
+
 class Timer {
   /** The time last set, in seconds; "Done" and non-stop go back to it. */
   seconds = $state(300);
@@ -32,6 +44,12 @@ class Timer {
   presets = $state<number[]>([]);
   now = $state(Date.now());
   private loaded = false;
+  /**
+   * In the overlay panel this is only a mirror of the main window's timer: it shows the state it
+   * is sent and passes its buttons to `send`. The main window rings and notifies.
+   */
+  private mirror = false;
+  private send: ((command: TimerCommand) => void) | null = null;
 
   constructor() {
     setInterval(() => this.tick(), 200);
@@ -53,6 +71,29 @@ class Timer {
   /** Started and not back at the full time. */
   get started() {
     return this.running || this.finished || this.pausedRemaining !== this.seconds * 1000;
+  }
+
+  /** Turns this copy into a mirror that forwards its buttons with `send` (overlay panel). */
+  mirrorOf(send: (command: TimerCommand) => void) {
+    this.mirror = true;
+    this.loaded = true;
+    this.send = send;
+  }
+
+  snapshot(): TimerSnapshot {
+    const { seconds, endsAt, pausedRemaining, finished, rounds, nonstop, presets } = this;
+    return { seconds, endsAt, pausedRemaining, finished, rounds, nonstop, presets: [...presets] };
+  }
+
+  applySnapshot(s: TimerSnapshot) {
+    Object.assign(this, s);
+    this.now = Date.now();
+  }
+
+  run(command: TimerCommand) {
+    if (command.action === 'toggle') this.toggle();
+    else if (command.action === 'done') this.done();
+    else if (command.action === 'set' && Number.isFinite(command.seconds)) this.set(command.seconds);
   }
 
   async load() {
@@ -78,6 +119,7 @@ class Timer {
 
   /** Sets the time (stops a running timer). */
   set(seconds: number, persist = true) {
+    if (this.mirror) return this.send?.({ action: 'set', seconds });
     this.seconds = Math.min(MAX_SECONDS, Math.max(1, Math.round(seconds)));
     this.endsAt = null;
     this.finished = false;
@@ -98,12 +140,14 @@ class Timer {
   }
 
   toggle() {
+    if (this.mirror) return this.send?.({ action: 'toggle' });
     if (this.running) this.pause();
     else this.start();
   }
 
   /** "Done" after it rang, or reset: back to the time last set. */
   done() {
+    if (this.mirror) return this.send?.({ action: 'done' });
     this.endsAt = null;
     this.finished = false;
     this.rounds = 0;
@@ -123,7 +167,8 @@ class Timer {
 
   private tick() {
     this.now = Date.now();
-    if (this.endsAt === null || this.now < this.endsAt) return;
+    // A mirror only shows the time; the main window rings and starts the next round.
+    if (this.mirror || this.endsAt === null || this.now < this.endsAt) return;
     const body = t('timer.doneBody', { time: fmtLength(this.seconds) });
     if (this.sound) playChime(3);
     sendNotification({ title: t('timer.doneTitle'), body });

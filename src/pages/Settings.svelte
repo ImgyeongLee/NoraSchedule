@@ -8,14 +8,15 @@
   import { imageUrl, importImageFile } from '../lib/images';
   import {
     AppWindow, ArrowDown, ArrowUp, Megaphone, Sparkles, Wallpaper, ImagePlus, RefreshCw, Trash2, Check, Database, GripVertical, PanelsTopLeft, RotateCcw, Download, Expand, Info, Languages, LoaderCircle, Monitor, Moon, Palette, Plus, Sun, SwatchBook,
-    CalendarDays, PanelRight, Pipette, Trash, TriangleAlert, Upload, X, ZoomIn,
+    CalendarDays, ListTodo, PanelRight, Pipette, Trash, TriangleAlert, Upload, X, ZoomIn,
   } from '@lucide/svelte';
   import { calPrefs, setCalPrefs } from '../lib/calPrefs.svelte';
-  import { loadPanelWidgets, PANEL_WIDGETS, panelApi, savePanelWidgets, type Corner, type PanelStatus } from '../lib/panel';
+  import { loadPanelDday, loadPanelWidgets, PANEL_WIDGETS, panelApi, savePanelDday, savePanelWidgets, type Corner, type PanelDday, type PanelStatus } from '../lib/panel';
   import { WIDGETS, type WidgetId } from '../lib/home.svelte';
   import { broadcastPrefs } from '../lib/sync.svelte';
   import Modal from '../components/Modal.svelte';
-  import { api, type BackupManifest } from '../lib/api';
+  import { api, type BackupManifest, type DDay } from '../lib/api';
+  import Select from '../components/Select.svelte';
   import { backupError, exportBackup, pickBackup } from '../lib/backup';
   import { fmtTs } from '../lib/dates';
   import { i18n, setLocale, t, type Locale } from '../lib/i18n.svelte';
@@ -55,6 +56,18 @@
   const inTauri = '__TAURI_INTERNALS__' in window;
   let panel = $state<PanelStatus | null>(null);
   let panelWidgets = $state<WidgetId[]>([]);
+  let panelDday = $state<PanelDday>('upcoming');
+  let panelDdays = $state<DDay[]>([]);
+  const panelDdayOptions = $derived([
+    { value: 'upcoming' as PanelDday, label: t('panel.ddayUpcoming') },
+    { value: 'first' as PanelDday, label: t('panel.ddayFirst') },
+    ...panelDdays.map((d) => ({ value: d.id as PanelDday, label: d.title, color: hex(d.color) })),
+  ]);
+  async function setPanelDday(v: PanelDday) {
+    panelDday = v;
+    await savePanelDday(v).catch(() => {});
+    broadcastPrefs();
+  }
   const CORNERS: { id: Corner; label: () => string }[] = [
     { id: 'top-left', label: () => t('panel.topLeft') },
     { id: 'top-right', label: () => t('panel.topRight') },
@@ -85,6 +98,8 @@
     if (!inTauri) return;
     refreshPanel();
     loadPanelWidgets().then((w) => (panelWidgets = w));
+    loadPanelDday().then((v) => (panelDday = v));
+    api.ddays().then((d) => (panelDdays = [...d].sort((a, b) => a.position - b.position || a.date.localeCompare(b.date) || a.id - b.id))).catch(() => {});
   });
 
   const PRESETS = [0.6, 0.7, 0.8, 0.9];
@@ -378,6 +393,34 @@
       </div>
     </section>
 
+    <section class="card">
+      <div class="section-head">
+        <div class="icon"><ListTodo size={18} /></div>
+        <div>
+          <h2>{t('set.todos')}</h2>
+          <p class="muted small">{t('set.todosBody')}</p>
+        </div>
+      </div>
+      <div class="cal-opt">
+        <span>
+          <span class="cal-opt-title">{t('set.todoDoneDay')}</span>
+          <span class="muted small">{t('set.todoDoneDayBody')}</span>
+        </span>
+        <div class="segmented">
+          <button class:active={calPrefs.todoDoneDay === 'off'} onclick={() => setCalPrefs({ todoDoneDay: 'off' })}>{t('set.todoDoneDayOff')}</button>
+          <button class:active={calPrefs.todoDoneDay === 'completed'} onclick={() => setCalPrefs({ todoDoneDay: 'completed' })}>{t('set.todoDoneDayCompleted')}</button>
+          <button class:active={calPrefs.todoDoneDay === 'created'} onclick={() => setCalPrefs({ todoDoneDay: 'created' })}>{t('set.todoDoneDayCreated')}</button>
+        </div>
+      </div>
+      <label class="cal-opt">
+        <span>
+          <span class="cal-opt-title">{t('set.todoKeep')}</span>
+          <span class="muted small">{t('set.todoKeepBody')}</span>
+        </span>
+        <input type="checkbox" class="switch" checked={calPrefs.todoKeepOnCalendar} onchange={(e) => setCalPrefs({ todoKeepOnCalendar: e.currentTarget.checked })} />
+      </label>
+    </section>
+
     {#if panel}
       <section class="card">
         <div class="section-head">
@@ -433,6 +476,17 @@
             {/each}
           </div>
         </div>
+        {#if panelWidgets.includes('dday')}
+          <div class="cal-opt">
+            <span>
+              <span class="cal-opt-title">{t('panel.dday')}</span>
+              <span class="muted small">{t('panel.ddayBody')}</span>
+            </span>
+            <div class="panel-dday">
+              <Select value={panelDday} options={panelDdayOptions} onchange={(v: PanelDday) => setPanelDday(v)} label={t('panel.dday')} />
+            </div>
+          </div>
+        {/if}
       </section>
     {/if}
 
@@ -878,6 +932,10 @@
   }
   .panel-widgets {
     cursor: default;
+  }
+  .panel-dday {
+    width: 220px;
+    flex: none;
   }
   .widget-picks {
     display: flex;

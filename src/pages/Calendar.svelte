@@ -98,11 +98,11 @@
   const marks = $derived(
     new Set([
       ...miniShown.flatMap((e) => { const [a, b] = eventSpan(e); return range(a, diffDays(b, a) + 1); }),
-      ...todos.flatMap((x) => (x.todo.done || !x.todo.due ? [] : [x.todo.due])),
+      ...todos.flatMap((x) => (x.todo.done ? [] : [x.day])),
       ...deadlines.map((c) => c.deadline!),
     ]),
   );
-  const agendaTodos = $derived(todos.filter((x) => x.todo.due === cursor));
+  const agendaTodos = $derived(todos.filter((x) => x.day === cursor));
   const agendaDeadlines = $derived(deadlines.filter((c) => c.deadline === cursor));
   const agenda = $derived(sortDayEvents(shownEvents.filter((e) => covers(e, cursor))));
   let managingTags = $state(false);

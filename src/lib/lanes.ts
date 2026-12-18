@@ -4,7 +4,8 @@ import type { CalEvent, Commission, DDay, Todo } from './api';
 import { ddayOn, diffDays, eventSpan, isAllDayLane } from './dates';
 
 /** A todo shown on its due day, in its group's color. */
-export type CalTodo = { todo: Todo; color: number };
+/** A to-do on the calendar, on `day`: its due date, or the day it was done or added (Settings → To-dos). */
+export type CalTodo = { todo: Todo; color: number; day: string };
 
 type Item = {
   /** First day column and number of days covered within the row. */
@@ -46,8 +47,8 @@ export function layoutLanes(
     items.push({ kind: 'event', e, col: diffDays(s, first), span: diffDays(end, s) + 1, fromPrev: a < first, toNext: b > last });
   }
   for (const t of todos) {
-    const due = t.todo.due;
-    if (due && due >= first && due <= last) {
+    const due = t.day;
+    if (due >= first && due <= last) {
       items.push({ kind: 'todo', t, col: diffDays(due, first), span: 1, fromPrev: false, toNext: false });
     }
   }

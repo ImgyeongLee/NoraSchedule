@@ -19,6 +19,9 @@
 
   const loadRichEditor = () => import('../components/RichEditor.svelte');
 
+  /** Shown as the Books section of the culture page: no page header of its own. */
+  let { embedded = false }: { embedded?: boolean } = $props();
+
   type Sort = 'recent' | 'title' | 'rating';
   const TABS: { id: BookStatus; label: Key; icon: typeof BookOpenText }[] = [
     { id: 'reading', label: 'read.reading', icon: BookOpenText },
@@ -201,19 +204,32 @@
   const readingDays = (b: Book) => (b.started ? diffDays(today(), b.started) + 1 : 0);
 </script>
 
-<div class="page">
+{#snippet summary()}
+  <div class="summary">
+    <span><strong class="tabular">{readThisYear}</strong> {t('read.thisYear')}</span>
+    {#if rated.length}<span class="avg"><StarRating value={Math.round(averageRating * 2)} size={14} /> <strong>{averageRating.toFixed(1)}</strong></span>{/if}
+  </div>
+{/snippet}
+
+<div class:page={!embedded}>
+  {#if embedded}
+    <div class="embedded-head">
+      <p class="muted small">{t('read.subtitle')}</p>
+      <span class="spacer"></span>
+      {@render summary()}
+      <button class="btn primary" onclick={() => edit(blank(tab))}><Plus size={17} /> {t('read.add')}</button>
+    </div>
+  {:else}
   <div class="page-header">
     <div>
-      <h1>{t('nav.reading')}</h1>
+      <h1>{t('cul.books')}</h1>
       <p class="sub">{t('read.subtitle')}</p>
     </div>
     <span class="spacer"></span>
-    <div class="summary">
-      <span><strong class="tabular">{readThisYear}</strong> {t('read.thisYear')}</span>
-      {#if rated.length}<span class="avg"><StarRating value={Math.round(averageRating * 2)} size={14} /> <strong>{averageRating.toFixed(1)}</strong></span>{/if}
-    </div>
+    {@render summary()}
     <button class="btn primary" onclick={() => edit(blank(tab))}><Plus size={17} /> {t('read.add')}</button>
   </div>
+  {/if}
 
   <div class="toolbar">
     <div class="segmented tabs">
@@ -429,6 +445,16 @@
 {/if}
 
 <style>
+  .embedded-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px 14px;
+    margin-bottom: 14px;
+  }
+  .embedded-head p {
+    margin: 0;
+  }
   .summary {
     display: flex;
     align-items: center;

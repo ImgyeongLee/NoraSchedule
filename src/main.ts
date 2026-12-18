@@ -8,8 +8,11 @@ import PanelApp from './PanelApp.svelte';
 import { ui, type Page } from './lib/state.svelte';
 
 async function start() {
+  // The real app (not the browser preview, which gets a stand-in below).
+  const inTauri = '__TAURI_INTERNALS__' in window;
+  if (inTauri) import('./lib/nativeCursor').then((m) => m.mirrorCursor());
   // Browser preview with sample data while developing the UI outside Tauri.
-  if (import.meta.env.DEV && !('__TAURI_INTERNALS__' in window)) {
+  if (import.meta.env.DEV && !inTauri) {
     (await import('./lib/mock')).installMock();
     const params = new URLSearchParams(location.search);
     const page = params.get('page');
@@ -20,7 +23,7 @@ async function start() {
     if (accent) localStorage.setItem('nora.previewAccent', accent);
   }
   // The overlay panel window loads this same page; it shows the compact panel UI instead.
-  const isPanel = '__TAURI_INTERNALS__' in window
+  const isPanel = inTauri
     ? (await import('@tauri-apps/api/window')).getCurrentWindow().label === 'panel'
     : new URLSearchParams(location.search).has('panel');
   mount(isPanel ? PanelApp : App, { target: document.getElementById('app')! });

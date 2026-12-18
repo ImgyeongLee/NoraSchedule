@@ -41,6 +41,9 @@ pub struct Counts {
     /// Missing in backups made before the reading log existed.
     #[serde(default)]
     pub books: u64,
+    /// Missing in backups made before the culture log existed.
+    #[serde(default)]
+    pub culture: u64,
     /// Missing in backups made before the diet and exercise log existed.
     #[serde(default)]
     pub meals: u64,
@@ -91,6 +94,7 @@ impl Db {
             expenses: count("expenses")?,
             trpg: count("trpg_entries")?,
             books: count("books")?,
+            culture: count("culture_items")?,
             meals: count("meals")?,
             workouts: count("workouts")?,
             commissions: count("commissions")?,

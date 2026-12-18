@@ -12,6 +12,8 @@
   import { hex } from '../lib/colors';
   import { deadlineState, fmtDeadline } from '../lib/deadline';
   import { mutate } from '../lib/state.svelte';
+  import { calPrefs } from '../lib/calPrefs.svelte';
+  import { removeTodoFromList } from '../lib/calendarTodos';
   import { t } from '../lib/i18n.svelte';
 
   let {
@@ -110,7 +112,7 @@
     <div class="actions">
       <button class="icon-btn" onclick={() => (adding = !adding)} title={t('todo.addSub')}><Plus size={16} /></button>
       <button class="icon-btn" onclick={() => onedit(todo)} title={t('common.edit')}><Pencil size={15} /></button>
-      <button class="icon-btn danger" onclick={() => mutate(api.deleteTodo(todo.id), kids.length ? t('todo.deletedWithSubs') : t('todo.deleted'))} title={t('todo.deleteHint')}>
+      <button class="icon-btn danger" onclick={() => removeTodoFromList(todo, kids.length > 0)} title={calPrefs.todoKeepOnCalendar ? t('todo.hideHint') : t('todo.deleteHint')}>
         <Trash size={15} />
       </button>
     </div>
